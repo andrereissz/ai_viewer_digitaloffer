@@ -20,10 +20,6 @@ function validarConfiguracao() {
   if (!DIGITALOFFER_BASE_URL) {
     throw new Error('DIGITALOFFER_BASE_URL não configurada. Defina em .env ou .env.local.');
   }
-
-  if (!tokenAtual && (!DIGITALOFFER_USERNAME || !DIGITALOFFER_PASSWORD)) {
-    throw new Error('DIGITALOFFER_TOKEN ou DIGITALOFFER_USERNAME/PASSWORD devem estar configurados em .env ou .env.local.');
-  }
 }
 
 function criarCliente(token) {
@@ -39,19 +35,19 @@ function criarCliente(token) {
 
 // ─── Autenticação ────────────────────────────────────────────────────────────
 
-async function autenticar() {
+async function autenticar(username, password, store_id) {
   if (tokenAtual) {
     return tokenAtual;
   }
 
-  console.log(`[DIGITALOFFER] Autenticando usuário "${DIGITALOFFER_USERNAME}"...`);
+  console.log(`[DIGITALOFFER] Autenticando usuário ${username}...`);
 
   const response = await axios.post(
     `${DIGITALOFFER_BASE_URL}/ofertadigitalrest/users/autenthication`,
     {
-      username: DIGITALOFFER_USERNAME,
-      password: DIGITALOFFER_PASSWORD,
-      store_id: DIGITALOFFER_STORE_ID,
+      username: username,
+      password: password,
+      store_id: store_id,
       role: null,
     },
     { timeout: TIMEOUT_AUTH, headers: { 'Content-Type': 'application/json' } }
@@ -67,9 +63,9 @@ async function autenticar() {
   return tokenAtual;
 }
 
-async function obterClienteAutenticado() {
+async function obterClienteAutenticado(username, password, store_id) {
   validarConfiguracao();
-  const token = await autenticar();
+  const token = await autenticar(username, password, store_id);
   return criarCliente(token);
 }
 
@@ -278,14 +274,10 @@ async function buscarProdutosPorTermo(cliente, termoBusca, storeId, limite) {
   return [];
 }
 
-async function buscarImagensProdutos(cliente, nativeImagesIds) {
-  try {
-    const response = await cliente.post('/products/requestimages', { nativeImagesIds });
-    return response.data;
-  } catch (erro) {
-    console.warn(`[DIGITALOFFER] Falha ao buscar imagens: ${erro.message}`);
-    return null;
-  }
+async function buscarImagensProdutos(nativeImagesIds) {
+  const cliente = await obterClienteAutenticado();
+  const response = await cliente.post('/products/requestimages', { nativeImagesIds });
+  return response.data?.images || response.data || {};
 }
 
 // ─── Filtro de relevância ────────────────────────────────────────────────────
@@ -314,8 +306,8 @@ function filtrarEOrdenarPorRelevancia(produtos, termoBusca, preferenciasBusca) {
 
 // ─── Função principal ─────────────────────────────────────────────────────────
 
-async function buscarProdutosDigitalOfferPorNome(termoBusca, limite = 20) {
-  const cliente = await obterClienteAutenticado();
+async function buscarProdutosDigitalOfferPorNome(token, termoBusca, limite = 20) {
+  const cliente = criarCliente(token);
   const storeId = "store9ff31af2-f408-4b73-a613-7ace81b41243";
   const termoNormalizado = termoBusca.trim();
   const preferenciasBusca = extrairPreferenciasBusca(termoNormalizado);
@@ -337,19 +329,8 @@ async function buscarProdutosDigitalOfferPorNome(termoBusca, limite = 20) {
       }
     }
   } catch (erro) {
-    if (erro.response?.status === 401 || erro.response?.status === 403) {
-      console.log(`[DIGITALOFFER] Token expirado, reautenticando...`);
-      tokenAtual = null;
-      const novoCliente = await obterClienteAutenticado();
-
-      for (const termoConsulta of preferenciasBusca.termosConsulta) {
-        produtos = await buscarProdutosPorTermo(novoCliente, termoConsulta, storeId, limite * 2);
-        if (produtos.length > 0) break;
-      }
-    } else {
-      console.error(`[DIGITALOFFER] Erro na busca:`, erro.message);
-      throw new Error(`Falha ao consultar API DigitalOffer: ${erro.message}`);
-    }
+    console.error(`[DIGITALOFFER] Erro na busca:`, erro.message);
+    throw new Error(`Falha ao consultar API DigitalOffer: ${erro.message}`);
   }
 
   if (produtos.length === 0) {
@@ -391,4 +372,16 @@ async function buscarProdutosDigitalOfferPorNome(termoBusca, limite = 20) {
   };
 }
 
-export { buscarProdutosDigitalOfferPorNome, calcularScoreSimilaridade };
+async function autenticarDigitalOffer(username, password, store_id) {
+  validarConfiguracao();
+  const token = await autenticar(username, password, store_id);
+  return token;
+}
+
+async function buscarImagemPorNativeId(token, nativeImageId) {
+  const cliente = criarCliente(token);
+  const response = await cliente.post('/products/requestimages', { nativeImagesIds: [nativeImageId] });
+  return response.data?.images || response.data || {};
+}
+
+export { buscarProdutosDigitalOfferPorNome, buscarImagensProdutos, buscarImagemPorNativeId, autenticarDigitalOffer, calcularScoreSimilaridade };

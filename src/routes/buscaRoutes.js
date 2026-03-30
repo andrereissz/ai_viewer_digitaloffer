@@ -1,5 +1,5 @@
 import express from 'express';
-import { buscarProdutosDigitalOfferPorNome } from '../services/digitalofferApiService.js';
+import { buscarProdutosDigitalOfferPorNome, autenticarDigitalOffer, buscarImagemPorNativeId } from '../services/digitalofferApiService.js';
 import { ranquearProdutosComIA } from '../services/aiRankingService.js';
 
 const router = express.Router();
@@ -75,11 +75,17 @@ function formatarProduto(produto, posicao) {
 router.post('/api/buscar-medicamentos', async (req, res) => {
   try {
     const { query, limite } = req.body;
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader) {
+      return res.status(401).json({ erro: 'Header Authorization é obrigatório' });
+    }
 
     if (!query || String(query).trim() === '') {
       return res.status(400).json({ erro: 'Query vazia' });
     }
 
+    const token = authHeader.replace(/^Bearer\s+/i, '');
     const termoBusca = String(query).trim();
     const limiteRequisicao = Number(limite) || 20;
 
@@ -89,7 +95,7 @@ router.post('/api/buscar-medicamentos', async (req, res) => {
     console.log(`========================================`);
 
     // 1) Busca via DigitalOffer
-    const { produtos, metadados } = await buscarProdutosDigitalOfferPorNome(termoBusca, limiteRequisicao);
+    const { produtos, metadados } = await buscarProdutosDigitalOfferPorNome(token, termoBusca, limiteRequisicao);
 
     if (produtos.length === 0) {
       return res.status(200).json({
@@ -120,6 +126,64 @@ router.post('/api/buscar-medicamentos', async (req, res) => {
     console.error('❌ Erro ao buscar medicamento:', erro);
     return res.status(500).json({
       erro: 'Erro ao processar busca',
+      detalhes: erro.message,
+    });
+  }
+});
+
+router.post('/auth', async (req, res) => {
+  try {
+    const { username, password, store_id } = req.body;
+
+    if (!username || !password || !store_id) {
+      return res.status(400).json({ erro: 'username, password e store_id são obrigatórios' });
+    }
+
+    const token = await autenticarDigitalOffer(username, password, store_id);
+
+    return res.status(200).json({ token });
+  } catch (erro) {
+    console.error('❌ Erro ao autenticar:', erro);
+    return res.status(500).json({
+      erro: 'Erro ao autenticar',
+      detalhes: erro.message,
+    });
+  }
+});
+
+router.get('/api/buscar-imagem', async (req, res) => {
+  try {
+    const { native_image_id } = req.query;
+    const authHeader = req.headers.authorization;
+
+    if (!native_image_id) {
+      return res.status(400).json({ erro: 'native_image_id é obrigatório na query' });
+    }
+
+    if (!authHeader) {
+      return res.status(401).json({ erro: 'Header Authorization é obrigatório' });
+    }
+
+    const token = authHeader.replace(/^Bearer\s+/i, '');
+
+    console.log(`\n========================================`);
+    console.log(`[IMAGEM] NativeImageId: "${native_image_id}"`);
+    console.log(`========================================`);
+
+    const data = await buscarImagemPorNativeId(token, native_image_id);
+    const imageData = data[native_image_id];
+
+    if (!imageData || !imageData.sourcestream) {
+      return res.status(404).json({ erro: 'Imagem não encontrada' });
+    }
+
+    const buffer = Buffer.from(imageData.sourcestream, 'base64');
+    res.set('Content-Type', 'image/jpeg');
+    return res.send(buffer);
+  } catch (erro) {
+    console.error('❌ Erro ao buscar imagem:', erro);
+    return res.status(500).json({
+      erro: 'Erro ao processar imagem',
       detalhes: erro.message,
     });
   }

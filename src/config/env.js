@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 
-const DEFAULT_TRIER_BASE_URL = 'https://api-sgf-gateway.triersistemas.com.br/sgfpod1';
+const DEFAULT_DIGITALOFFER_BASE_URL = 'http://191.252.205.42';
 
 let envCarregado = false;
 
@@ -36,8 +36,11 @@ function lerTextoEnv(nomeVariavel, valorPadrao = '') {
 carregarEnv();
 
 const PORT = lerTextoEnv('PORT', '5232');
-const TRIER_BASE_URL = lerTextoEnv('TRIER_BASE_URL', DEFAULT_TRIER_BASE_URL).replace(/\/+$/, '');
-const TRIER_TOKEN = lerTextoEnv('TRIER_TOKEN');
+const DIGITALOFFER_BASE_URL = lerTextoEnv('DIGITALOFFER_BASE_URL', DEFAULT_DIGITALOFFER_BASE_URL).replace(/\/+$/, '');
+const DIGITALOFFER_TOKEN = lerTextoEnv('DIGITALOFFER_TOKEN');
+const DIGITALOFFER_STORE_ID = lerTextoEnv('DIGITALOFFER_STORE_ID');
+const DIGITALOFFER_USERNAME = lerTextoEnv('DIGITALOFFER_USERNAME');
+const DIGITALOFFER_PASSWORD = lerTextoEnv('DIGITALOFFER_PASSWORD');
 const OPENAI_API_KEY = lerTextoEnv('OPENAI_API_KEY');
 
-export { carregarEnv, PORT, TRIER_BASE_URL, TRIER_TOKEN, OPENAI_API_KEY };
+export { carregarEnv, PORT, DIGITALOFFER_BASE_URL, DIGITALOFFER_TOKEN, DIGITALOFFER_STORE_ID, DIGITALOFFER_USERNAME, DIGITALOFFER_PASSWORD, OPENAI_API_KEY };

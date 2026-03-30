@@ -1,5 +1,5 @@
 import express from 'express';
-import { buscarProdutosTrierPorNome } from '../services/trierApiService.js';
+import { buscarProdutosDigitalOfferPorNome } from '../services/digitalofferApiService.js';
 import { ranquearProdutosComIA } from '../services/aiRankingService.js';
 
 const router = express.Router();
@@ -7,28 +7,30 @@ const router = express.Router();
 // ─── Formatação da resposta ───────────────────────────────────────────────────
 
 function formatarProduto(produto, posicao) {
-  const p = produto.preco || {};
+  const preco = produto.preco || produto.price || {};
+  const precoFinal = preco.preco_final ?? preco.value1 ?? null;
+  const precoSemDesconto = preco.preco_sem_desconto ?? preco.value2 ?? null;
 
   return {
     posicao,
-    codigo: produto.codigo,
-    codigo_barras: produto.codigoBarras,
-    nome: produto.nome,
-    laboratorio: produto.nomeLaboratorio || null,
-    principio_ativo: produto.nomePrincipioAtivo || null,
-    grupo: produto.nomeGrupo || null,
-    departamento: produto.nomeDepartamento || null,
-    estoque: produto.quantidadeEstoque ?? 0,
-    ativo: produto.ativo,
+    codigo: produto.codigo || produto.prod_id || produto.id || null,
+    codigo_barras: produto.codigoBarras || produto.barcode || null,
+    nome: produto.nome || produto.productName || null,
+    laboratorio: produto.nomeLaboratorio || produto.laboratory || null,
+    principio_ativo: produto.nomePrincipioAtivo || produto.activeIngredient || null,
+    grupo: produto.nomeGrupo || produto.group || null,
+    departamento: produto.nomeDepartamento || produto.department || null,
+    estoque: produto.quantidadeEstoque ?? produto.stock ?? 0,
+    ativo: produto.ativo ?? true,
     precos: {
-      preco_final: p.preco_final ?? null,
-      preco_sem_desconto: p.preco_sem_desconto ?? null,
-      desconto_percentual: p.desconto_percentual ?? null,
-      tipo_preco: p.tipo_preco ?? null,
-      nome_campanha: p.nome_campanha ?? null,
-      data_inicio_campanha: p.data_inicio ?? null,
-      data_fim_campanha: p.data_fim ?? null,
-      tem_oferta: ['encarte', 'promocao'].includes(p.tipo_preco),
+      preco_final: precoFinal,
+      preco_sem_desconto: precoSemDesconto,
+      desconto_percentual: preco.desconto_percentual ?? null,
+      tipo_preco: preco.tipo_preco ?? null,
+      nome_campanha: preco.nome_campanha ?? null,
+      data_inicio_campanha: preco.data_inicio ?? null,
+      data_fim_campanha: preco.data_fim ?? null,
+      tem_oferta: ['encarte', 'promocao'].includes(preco.tipo_preco),
     },
     relevancia_score: produto.relevancia_score ?? produto._score ?? null,
     origem_score: produto._score != null ? 'textual' : 'ia',
@@ -53,8 +55,8 @@ router.post('/api/buscar-medicamentos', async (req, res) => {
     console.log(`[BUSCA] Limite: ${limiteRequisicao}`);
     console.log(`========================================`);
 
-    // 1) Busca + enriquecimento de preços via Trier
-    const { produtos, metadados } = await buscarProdutosTrierPorNome(termoBusca, limiteRequisicao);
+    // 1) Busca via DigitalOffer
+    const { produtos, metadados } = await buscarProdutosDigitalOfferPorNome(termoBusca, limiteRequisicao);
 
     if (produtos.length === 0) {
       return res.status(200).json({
@@ -91,7 +93,7 @@ router.post('/api/buscar-medicamentos', async (req, res) => {
 });
 
 router.get('/', (req, res) => {
-  res.json({ mensagem: 'API de busca Trier está rodando!' });
+  res.json({ mensagem: 'API de busca DigitalOffer está rodando!' });
 });
 
 export { router };

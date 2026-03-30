@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Trier Integration API
+  title: DigitalOffer Integration API
   version: 1.0.0
   description: >
-    API para busca de medicamentos na Trier com fallback de consulta,
+    API para busca de medicamentos na DigitalOffer com fallback de consulta,
     enriquecimento de preco e ranqueamento opcional com OpenAI.
 servers:
   - url: http://localhost:5285
@@ -23,14 +23,14 @@ paths:
                 properties:
                   mensagem:
                     type: string
-                    example: API de busca Trier esta rodando!
+                    example: API de busca DigitalOffer esta rodando!
                 required:
                   - mensagem
   /api/buscar-medicamentos:
     post:
       summary: Buscar medicamentos
       description: >
-        Busca medicamentos na Trier, aplica score textual, filtra estoque,
+        Busca medicamentos na DigitalOffer, aplica score textual, filtra estoque,
         enriquece precos e opcionalmente reranqueia o resultado com IA.
       operationId: buscarMedicamentos
       requestBody:

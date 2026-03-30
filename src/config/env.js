@@ -35,7 +35,7 @@ function lerTextoEnv(nomeVariavel, valorPadrao = '') {
 
 carregarEnv();
 
-const PORT = lerTextoEnv('PORT', '5232');
+const PORT = lerTextoEnv('PORT', '3001');
 const DIGITALOFFER_BASE_URL = lerTextoEnv('DIGITALOFFER_BASE_URL', DEFAULT_DIGITALOFFER_BASE_URL).replace(/\/+$/, '');
 const DIGITALOFFER_TOKEN = lerTextoEnv('DIGITALOFFER_TOKEN');
 const DIGITALOFFER_STORE_ID = lerTextoEnv('DIGITALOFFER_STORE_ID');

@@ -57,7 +57,7 @@ async function autenticar() {
     { timeout: TIMEOUT_AUTH, headers: { 'Content-Type': 'application/json' } }
   );
 
-  const novoToken = response.data?.currentToken;
+  const novoToken = response.data?.token;
   if (!novoToken) {
     throw new Error('Autenticação falhou: token não retornado pela API.');
   }
@@ -112,10 +112,10 @@ function montarTextoBuscaProduto(produto) {
   }
 
   return [
-    produto?.nome || produto?.productName,
-    produto?.nomePrincipioAtivo,
-    produto?.nomeLaboratorio,
-    ...(Array.isArray(produto?.tags) ? produto.tags : []),
+    produto?.name,
+    produto?.description,
+    produto?.ms,
+    produto?.categoriesIndex,
   ]
     .filter(Boolean)
     .join(' ');
@@ -229,7 +229,7 @@ function avaliarCompatibilidadeForma(nomeProduto, preferenciasBusca) {
 }
 
 function calcularScoreSimilaridade(produto, termoBusca, preferenciasBusca = extrairPreferenciasBusca(termoBusca)) {
-  const nomeProduto = typeof produto === 'string' ? produto : (produto?.nome || produto?.productName);
+  const nomeProduto = typeof produto === 'string' ? produto : produto?.name;
   const textoBuscaProduto = montarTextoBuscaProduto(produto);
   const scoreOriginal = calcularScoreTextoBase(textoBuscaProduto, termoBusca);
   const scoreTermoBase = preferenciasBusca.termoBase
@@ -295,7 +295,7 @@ const SCORE_MINIMO = 40;
 function filtrarEOrdenarPorRelevancia(produtos, termoBusca, preferenciasBusca) {
   return produtos
     .map(produto => {
-      const nome = produto.nome || produto.productName || '';
+      const nome = produto.name || '';
       const compatibilidadeForma = avaliarCompatibilidadeForma(nome, preferenciasBusca);
       return {
         ...produto,
@@ -316,7 +316,7 @@ function filtrarEOrdenarPorRelevancia(produtos, termoBusca, preferenciasBusca) {
 
 async function buscarProdutosDigitalOfferPorNome(termoBusca, limite = 20) {
   const cliente = await obterClienteAutenticado();
-  const storeId = DIGITALOFFER_STORE_ID;
+  const storeId = "store9ff31af2-f408-4b73-a613-7ace81b41243";
   const termoNormalizado = termoBusca.trim();
   const preferenciasBusca = extrairPreferenciasBusca(termoNormalizado);
 

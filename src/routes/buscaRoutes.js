@@ -7,30 +7,63 @@ const router = express.Router();
 // ─── Formatação da resposta ───────────────────────────────────────────────────
 
 function formatarProduto(produto, posicao) {
-  const preco = produto.preco || produto.price || {};
-  const precoFinal = preco.preco_final ?? preco.value1 ?? null;
-  const precoSemDesconto = preco.preco_sem_desconto ?? preco.value2 ?? null;
+  const currentPrice = produto.currentPrice || {};
+  const currentDePrice = produto.currentDePrice;
+  const discountInfo = produto.discountInfo;
+  const campaignInfo = produto.campaignInfo;
+  const specialPromo = produto.specialPromo;
+
+  let precoFinal = currentPrice.value1 ?? null;
+  const precoDe = currentDePrice?.value1 ?? null;
+  let precoSemDesconto = null;
+  let descontoPercentual = null;
+  let tipoPreco = 'venda';
+  let nomeCampanha = null;
+
+  if (campaignInfo?.value1 != null) {
+    precoSemDesconto = precoDe ?? precoFinal;
+    precoFinal = campaignInfo.value1;
+    tipoPreco = 'encarte';
+    nomeCampanha = campaignInfo.name || null;
+  } else if (specialPromo?.value1 != null) {
+    precoSemDesconto = precoDe ?? precoFinal;
+    precoFinal = specialPromo.value1;
+    tipoPreco = 'promocao';
+  } else if (discountInfo?.value1 != null) {
+    precoSemDesconto = precoDe ?? precoFinal;
+    precoFinal = discountInfo.value1;
+    tipoPreco = 'desconto_cadastrado';
+  } else if (precoDe != null && precoFinal != null && precoDe > precoFinal) {
+    precoSemDesconto = precoDe;
+    tipoPreco = 'desconto_cadastrado';
+  }
+
+  if (precoSemDesconto != null && precoFinal != null && precoSemDesconto > precoFinal) {
+    descontoPercentual = Math.round(((precoSemDesconto - precoFinal) / precoSemDesconto) * 100);
+  }
 
   return {
     posicao,
-    codigo: produto.codigo || produto.prod_id || produto.id || null,
-    codigo_barras: produto.codigoBarras || produto.barcode || null,
-    nome: produto.nome || produto.productName || null,
-    laboratorio: produto.nomeLaboratorio || produto.laboratory || null,
-    principio_ativo: produto.nomePrincipioAtivo || produto.activeIngredient || null,
-    grupo: produto.nomeGrupo || produto.group || null,
-    departamento: produto.nomeDepartamento || produto.department || null,
-    estoque: produto.quantidadeEstoque ?? produto.stock ?? 0,
-    ativo: produto.ativo ?? true,
+    codigo: produto.prodId?.prod_id || null,
+    codigo_barras: produto.codigoEan || null,
+    nome: produto.name || null,
+    laboratorio: produto.description || null,
+    principio_ativo: produto.ms || null,
+    grupo: produto.categories?.[0]?.name || null,
+    departamento: produto.setor || null,
+    estoque: parseFloat(currentPrice.qtdeUnid) || 0,
+    ativo: !produto.inactive,
+    imagem_id: produto.mediasList?.[0]?.nativeimage_id || null,
+    controlado: produto.controlados === 'S',
     precos: {
       preco_final: precoFinal,
       preco_sem_desconto: precoSemDesconto,
-      desconto_percentual: preco.desconto_percentual ?? null,
-      tipo_preco: preco.tipo_preco ?? null,
-      nome_campanha: preco.nome_campanha ?? null,
-      data_inicio_campanha: preco.data_inicio ?? null,
-      data_fim_campanha: preco.data_fim ?? null,
-      tem_oferta: ['encarte', 'promocao'].includes(preco.tipo_preco),
+      desconto_percentual: descontoPercentual,
+      tipo_preco: tipoPreco,
+      nome_campanha: nomeCampanha,
+      data_inicio_campanha: null,
+      data_fim_campanha: null,
+      tem_oferta: tipoPreco !== 'venda',
     },
     relevancia_score: produto.relevancia_score ?? produto._score ?? null,
     origem_score: produto._score != null ? 'textual' : 'ia',
